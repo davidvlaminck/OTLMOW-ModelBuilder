@@ -516,7 +516,7 @@ wheels = [
 
 [[package]]
 name = "otlmow-modelbuilder"
-version = "0.46"
+version = "0.47"
 source = { editable = "." }
 dependencies = [
     { name = "rdflib" },
