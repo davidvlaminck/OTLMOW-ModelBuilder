@@ -5,6 +5,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from otlmow_modelbuilder.GeometrieArtefactCollector import GeometrieArtefactCollector
 from otlmow_modelbuilder.GeometrieType import GeometrieType
 from otlmow_modelbuilder.OSLOCollector import OSLOCollector
 from otlmow_modelbuilder.OSLOInMemoryCreator import OSLOInMemoryCreator
@@ -367,6 +368,32 @@ def test_Gebouw_DtcKardMax1():
 
     # Assert
     assert data_to_write == expectedDataGebouw
+
+
+@pytest.mark.parametrize('class_name, geometry_type', [
+    ('AllCasesTestClass', 'PuntGeometrie'),
+    ('AnotherTestClass', 'LijnGeometrie'),
+    ('DeprecatedTestClass', 'VlakGeometrie'),
+])
+@pytest.mark.parametrize('force_python', [False, True], ids=['default', 'python-fallback'])
+def test_geometry_artefact_adds_a_base_after_the_otl_base(class_name, geometry_type, force_python):
+    directory = Path(__file__).parent
+    collector = OSLOCollector(directory / 'OTL_AllCasesTestClass.db')
+    collector.collect_all()
+    geometry = GeometrieArtefactCollector(directory / 'GeometrieArtefact_AllCasesTestClass.db')
+    geometry.collect_all()
+    creator = OTLClassCreator(collector, geometry)
+    if force_python:
+        creator._create_block_with_rust = lambda *args, **kwargs: None
+
+    oslo_class = collector.find_class_by_uri(
+        f'https://wegenenverkeer.data.vlaanderen.be/ns/onderdeel#{class_name}')
+    block = creator.create_block_from_class(oslo_class)
+
+    class_line = f'class {class_name}(AIMObject, {geometry_type}):'
+    geometry_import = f'from ...GeometrieTypes.{geometry_type} import {geometry_type}'
+    assert class_line in block
+    assert geometry_import in block[:block.index(class_line)]
 
 
 # TODO change these tests to implementation assumptions
