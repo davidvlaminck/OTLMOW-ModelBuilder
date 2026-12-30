@@ -180,6 +180,7 @@ class OTLClassCreator(AbstractDatatypeCreator):
         self._add_inheritance_imports(datablock, oslo_class, inheritances)
         self._check_readonly(attributen)
         self._add_field_imports(datablock, oslo_class, attributen, valid_uri_and_types)
+        self._add_geometry_imports(datablock, list_of_geometry_types)
         relations = self.oslo_collector.find_all_relations(oslo_class.objectUri, allow_duplicates=False)
         if len(relations) > 0:
             datablock.append('from typing import ClassVar')
