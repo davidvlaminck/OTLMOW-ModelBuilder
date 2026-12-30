@@ -390,8 +390,10 @@ def test_geometry_artefact_adds_a_base_after_the_otl_base(class_name, geometry_t
         f'https://wegenenverkeer.data.vlaanderen.be/ns/onderdeel#{class_name}')
     block = creator.create_block_from_class(oslo_class)
 
-    assert f'class {class_name}(AIMObject, {geometry_type}):' in block
-    assert f'from ...GeometrieTypes.{geometry_type} import {geometry_type}' in block
+    class_line = f'class {class_name}(AIMObject, {geometry_type}):'
+    geometry_import = f'from ...GeometrieTypes.{geometry_type} import {geometry_type}'
+    assert class_line in block
+    assert geometry_import in block[:block.index(class_line)]
 
 
 # TODO change these tests to implementation assumptions
