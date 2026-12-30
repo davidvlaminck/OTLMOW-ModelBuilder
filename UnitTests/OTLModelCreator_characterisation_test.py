@@ -25,7 +25,7 @@ from otlmow_modelbuilder.Exceptions.NestedListAttributeError import (
 )
 from otlmow_modelbuilder.OSLOCollector import OSLOCollector
 from otlmow_modelbuilder.OTLEnumerationCreator import OTLEnumerationCreator
-from otlmow_modelbuilder.OTLModelCreator import OTLModelCreator
+from otlmow_modelbuilder.OTLModelCreator import AttributeCaseWarning, OTLModelCreator
 from otlmow_modelbuilder.SettingsManager import load_settings
 from otlmow_modelbuilder.SQLDataClasses.Inheritance import Inheritance
 from otlmow_modelbuilder.SQLDataClasses.OSLOAttribuut import OSLOAttribuut
@@ -281,11 +281,12 @@ def test_check_for_attributes_with_different_case_reports_the_conflict() -> None
         OSLOAttribuut(name='Naam', objectUri='https://wegenenverkeer.data.vlaanderen.be/ns/onderdeel#Class.naam'),
         OSLOAttribuut(name='naam', objectUri='https://wegenenverkeer.data.vlaanderen.be/ns/onderdeel#Class.NAAM'))
 
-    with pytest.raises(NotImplementedError) as exception:
+    with pytest.warns(AttributeCaseWarning, match='Found attributes with different case:') as caught:
         OTLModelCreator.check_for_attributes_with_different_case(collector,
                                                                  attributes_with_different_cases_uris=[])
 
-    problems = json.loads(str(exception.value).split('\n', 1)[1])
+    assert len(caught) == 1
+    problems = json.loads(str(caught[0].message).split('\n', 1)[1])
     assert list(problems) == ['naam']
     assert sorted(problems['naam']) == [
         'https://wegenenverkeer.data.vlaanderen.be/ns/onderdeel#Class.NAAM',
@@ -298,11 +299,13 @@ def test_check_for_attributes_with_different_case_ignores_the_configured_uris() 
         OSLOAttribuut(name='Naam', objectUri='https://wegenenverkeer.data.vlaanderen.be/ns/onderdeel#Class.naam'),
         OSLOAttribuut(name='naam', objectUri='https://wegenenverkeer.data.vlaanderen.be/ns/onderdeel#Class.NAAM'))
 
-    OTLModelCreator.check_for_attributes_with_different_case(
-        collector,
-        attributes_with_different_cases_uris=[
-            'https://wegenenverkeer.data.vlaanderen.be/ns/onderdeel#Class.NAAM',
-            'https://wegenenverkeer.data.vlaanderen.be/ns/onderdeel#Class.naam'])
+    with warnings.catch_warnings():
+        warnings.simplefilter('error', AttributeCaseWarning)
+        OTLModelCreator.check_for_attributes_with_different_case(
+            collector,
+            attributes_with_different_cases_uris=[
+                'https://wegenenverkeer.data.vlaanderen.be/ns/onderdeel#Class.NAAM',
+                'https://wegenenverkeer.data.vlaanderen.be/ns/onderdeel#Class.naam'])
 
 
 def test_check_for_attributes_with_different_case_ignores_deprecated_attributes() -> None:
@@ -312,7 +315,9 @@ def test_check_for_attributes_with_different_case_ignores_deprecated_attributes(
         OSLOAttribuut(name='naam', objectUri='https://wegenenverkeer.data.vlaanderen.be/ns/onderdeel#Class.NAAM',
                       deprecated_version='1.0.0'))
 
-    OTLModelCreator.check_for_attributes_with_different_case(collector, attributes_with_different_cases_uris=[])
+    with warnings.catch_warnings():
+        warnings.simplefilter('error', AttributeCaseWarning)
+        OTLModelCreator.check_for_attributes_with_different_case(collector, attributes_with_different_cases_uris=[])
 
 
 def collector_with_a_nested_list_attribute() -> OSLOCollector:
