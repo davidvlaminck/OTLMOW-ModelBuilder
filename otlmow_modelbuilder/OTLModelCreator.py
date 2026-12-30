@@ -9,6 +9,7 @@ logger = logging.getLogger(__name__)
 import os
 import shutil
 import subprocess
+import warnings
 from collections import defaultdict
 from concurrent.futures import FIRST_COMPLETED
 from datetime import datetime
@@ -76,6 +77,10 @@ AGENT_URI = 'http://purl.org/dc/terms/Agent'
 IGNORED_CLASS_LABEL = 'ignore this class when generating the model'
 DEFAULT_NESTED_LIST_EXCEPTIONS = [
     'https://wegenenverkeer.data.vlaanderen.be/ns/onderdeel#AllCasesTestClass.testComplexTypeMetKard']
+
+
+class AttributeCaseWarning(UserWarning):
+    """Active model attributes have names that differ only in case."""
 
 
 class OTLModelCreator:
@@ -623,7 +628,8 @@ class OTLModelCreator:
         problems = cls._remove_the_ignored_attributes(problems, attributes_with_different_cases_uris)
 
         if problems:
-            raise NotImplementedError(f'Found attributes with different case:\n{json.dumps(problems, indent=4)}')
+            warnings.warn(f'Found attributes with different case:\n{json.dumps(problems, indent=4)}',
+                          category=AttributeCaseWarning, stacklevel=2)
 
     @classmethod
     def _find_the_attributes_with_a_different_case(cls, oslo_collector) -> dict[str, list]:
