@@ -108,7 +108,11 @@ class OTLModelCreator:
         if include_legacy:
             oslo_collector = OTLModelCreator.create_legacy_classes(oslo_collector=oslo_collector,
                 directory=directory / 'OtlmowModel', legacy_types_path=Path(__file__).parent / 'legacy_types.csv')
-        OTLExtraChecker.modify_for_extra_checks(directory=directory / 'OtlmowModel')
+        OTLExtraChecker.modify_for_extra_checks(
+            directory=directory / 'OtlmowModel',
+            naam_regex=settings.get('naam_regex'),
+            naampad_regex=settings.get('naampad_regex'),
+        )
         OTLModelCreator.add_generated_info(
             directory=directory / 'OtlmowModel', oslo_collector=oslo_collector)
         logger.info(f'finished creating model in {directory} at ' + datetime.now().strftime("%d/%m/%Y %H:%M:%S"))
