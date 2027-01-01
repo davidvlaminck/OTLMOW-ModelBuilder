@@ -1,14 +1,32 @@
+import re
 from pathlib import Path
+
+DEFAULT_NAAM_REGEX = r'^[\w.\-]*$'
+DEFAULT_NAAMPAD_REGEX = r'^[\w.\-]+[/[\w.\-]+]*$'
 
 
 class OTLExtraChecker:
     @classmethod
-    def modify_for_extra_checks(cls, directory: Path) -> None:
-        cls.modify_naamfield(directory)
-        cls.modify_naampad_field(directory)
+    def modify_for_extra_checks(
+        cls,
+        directory: Path,
+        naam_regex: str | None = None,
+        naampad_regex: str | None = None,
+    ) -> None:
+        if naam_regex is None:
+            cls.modify_naamfield(directory)
+        else:
+            cls.modify_naamfield(directory, naam_regex=naam_regex)
+        if naampad_regex is None:
+            cls.modify_naampad_field(directory)
+        else:
+            cls.modify_naampad_field(directory, naampad_regex=naampad_regex)
 
     @classmethod
-    def modify_naamfield(cls, directory: Path) -> None:
+    def modify_naamfield(cls, directory: Path, naam_regex: str | None = None) -> None:
+        pattern = DEFAULT_NAAM_REGEX if naam_regex is None else naam_regex
+        re.compile(pattern)
+
         naamfield_path = directory / 'Classes/ImplementatieElement/AIMNaamObject.py'
         if not naamfield_path.exists():
             return
@@ -32,7 +50,7 @@ class OTLExtraChecker:
 "    def validate(cls, value, attribuut) -> bool:\n",
 '        if not StringField.validate(value, attribuut):\n',
 '            return False\n',
-"        if re.match(r'^[\\w.\\-]*$', value) is None:\n",
+f"        if re.match({pattern!r}, value) is None:\n",
 '            return False\n',
 "        if hasattr(attribuut.owner, 'naampad') and attribuut.owner.naampad is not None:\n",
 "            return attribuut.owner.naampad.split('/')[-1] == value\n",
@@ -46,7 +64,10 @@ class OTLExtraChecker:
             f.writelines(lines)
 
     @classmethod
-    def modify_naampad_field(cls, directory: Path) -> None:
+    def modify_naampad_field(cls, directory: Path, naampad_regex: str | None = None) -> None:
+        pattern = DEFAULT_NAAMPAD_REGEX if naampad_regex is None else naampad_regex
+        re.compile(pattern)
+
         naampad_path = directory / 'Classes/ImplementatieElement/NaampadObject.py'
         if not naampad_path.exists():
             return
@@ -74,7 +95,7 @@ class OTLExtraChecker:
 "\n",
 "    @classmethod\n",
 "    def validate(cls, value, attribuut) -> bool:\n",
-"        if re.match(r'^[\\w.\\-]+[/[\\w.\\-]+]*$', value) is None:\n",
+f"        if re.match({pattern!r}, value) is None:\n",
 "            return False\n",
 "        if attribuut.owner.naam is not None:\n",
 "            return value.split('/')[-1] == attribuut.owner.naam\n",

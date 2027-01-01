@@ -1,4 +1,7 @@
+import re
 from pathlib import Path
+
+import pytest
 
 from otlmow_modelbuilder.OTLExtraChecker import OTLExtraChecker
 
@@ -115,3 +118,90 @@ def test_modify_for_extra_checks_calls_both(tmp_path):
 
     assert 'class NaamField(StringField):\n' in naam_content
     assert 'class NaampadField(NaamField):\n' in naampad_content
+
+
+def _load_generated_class(content: str, split_marker: str, class_name: str, namespace: dict):
+    source = '\n'.join(
+        line for line in content.split(split_marker)[0].splitlines()
+        if not line.startswith('from ')
+    )
+    exec(source, namespace)
+    return namespace[class_name]
+
+
+def test_modify_naamfield_custom_regex_validates_as_expected(tmp_path):
+    path = _write_naam_object(tmp_path)
+    custom_regex = r'^[a-z0-9_.\-]+$'
+
+    OTLExtraChecker.modify_naamfield(tmp_path, naam_regex=custom_regex)
+
+    namespace = {'re': re, 'StringField': type('StringField', (), {'validate': classmethod(lambda cls, v, a: True)})}
+    naam_cls = _load_generated_class(path.read_text(), 'class AIMNaamObject', 'NaamField', namespace)
+    attr = type('Attr', (), {'owner': object()})()
+    assert naam_cls.validate('my_object-1.a', attr) is True
+    assert naam_cls.validate('BAD UPPER', attr) is False
+
+
+def test_modify_naampad_field_custom_regex_validates_as_expected(tmp_path):
+    path = _write_naampad_object(tmp_path)
+    custom_regex = r'^[a-z_]+(?:/[a-z_]+)*$'
+
+    OTLExtraChecker.modify_naampad_field(tmp_path, naampad_regex=custom_regex)
+
+    namespace = {'re': re, 'NaamField': type('NaamField', (), {})}
+    naampad_cls = _load_generated_class(path.read_text(), 'class NaampadObject', 'NaampadField', namespace)
+    attr = type('Attr', (), {'owner': type('Owner', (), {'naam': None})()})()
+    assert naampad_cls.validate('part_one/part_two', attr) is True
+    assert naampad_cls.validate('PartOne/123', attr) is False
+
+
+def test_modify_for_extra_checks_forwards_custom_regexes(tmp_path):
+    _write_naam_object(tmp_path)
+    _write_naampad_object(tmp_path)
+    naam_regex = r'^[a-z_]+$'
+    naampad_regex = r'^[a-z_]+/[a-z_]+$'
+
+    OTLExtraChecker.modify_for_extra_checks(
+        tmp_path,
+        naam_regex=naam_regex,
+        naampad_regex=naampad_regex,
+    )
+
+    naam_content = (tmp_path / 'Classes' / 'ImplementatieElement' / 'AIMNaamObject.py').read_text()
+    naampad_content = (tmp_path / 'Classes' / 'ImplementatieElement' / 'NaampadObject.py').read_text()
+
+    assert repr(naam_regex) in naam_content
+    assert repr(naampad_regex) in naampad_content
+
+
+def test_modify_naamfield_invalid_regex_raises_without_modifying_file(tmp_path):
+    path = _write_naam_object(tmp_path)
+    original = path.read_text()
+
+    with pytest.raises(re.error):
+        OTLExtraChecker.modify_naamfield(tmp_path, naam_regex='[unclosed')
+
+    assert path.read_text() == original
+
+
+def test_modify_naampad_field_invalid_regex_raises_without_modifying_file(tmp_path):
+    path = _write_naampad_object(tmp_path)
+    original = path.read_text()
+
+    with pytest.raises(re.error):
+        OTLExtraChecker.modify_naampad_field(tmp_path, naampad_regex='[unclosed')
+
+    assert path.read_text() == original
+
+
+def test_modify_naamfield_escapes_quotes_in_custom_regex(tmp_path):
+    path = _write_naam_object(tmp_path)
+    custom_regex = r"^[a-z'_\-]+$"
+
+    OTLExtraChecker.modify_naamfield(tmp_path, naam_regex=custom_regex)
+
+    namespace = {'re': re, 'StringField': type('StringField', (), {'validate': classmethod(lambda cls, v, a: True)})}
+    naam_cls = _load_generated_class(path.read_text(), 'class AIMNaamObject', 'NaamField', namespace)
+    attr = type('Attr', (), {'owner': object()})()
+    assert naam_cls.validate("o'brien_a", attr) is True
+    assert naam_cls.validate('BAD', attr) is False
